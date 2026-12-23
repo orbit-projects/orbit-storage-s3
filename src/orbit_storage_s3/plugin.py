@@ -58,7 +58,7 @@ class S3ObjectStorePlugin(Plugin):
     async def _check_connection(self, _: Mapping[str, object]) -> ControlResult:
         """Issue one bounded read-only list request without displaying object names."""
         await self.store.list_page(limit=1)
-        return ControlResult("S3 bucket listing is available.")
+        return ControlResult(summary="S3 bucket listing is available.")
 
 
 __all__ = ["S3ObjectStorePlugin"]
