@@ -4,6 +4,8 @@ Notable changes to `orbit-storage-s3` are recorded here.
 
 ## Unreleased
 
+- Install the built wheel and source distribution into isolated targets and import the installed
+  package in CI.
 - Initial release notes for the S3 object adapter, including bounded multipart streaming uploads,
   paginated listing, streamed downloads, and async client lifecycle handling.
 - Documented SDK retry configuration and operator-owned bucket, IAM, versioning, retention, and

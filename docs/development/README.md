@@ -35,8 +35,9 @@ contexts; they do not establish how a specific provider behaves during network o
 ## Release readiness
 
 Before publication, align the alpha version and supported CPython 3.11–3.14 range in `pyproject.toml`,
-`CHANGELOG.md`, and release notes. Inspect both distributions for the adapter, optional Core
-plugin, license, typing marker, and aiobotocore metadata. Verify the documented aiobotocore/botocore
+`CHANGELOG.md`, and release notes. CI installs each built archive into a separate temporary target
+without resolving dependencies and verifies imports from both. Inspect both distributions for the
+adapter, optional Core plugin, license, typing marker, and aiobotocore metadata. Verify the documented aiobotocore/botocore
 compatibility range and avoid making an AWS SDK dependency mandatory in Orbit Storage or Core.
 
 Review upload/download and lifecycle behavior. Confirm ListObjectsV2 continuation-token handling,
