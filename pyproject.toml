@@ -12,7 +12,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 dependencies = [
   "aiobotocore>=3.8,<4",
-  "orbit-storage>=0.1.0a1,<0.2",
+  "orbit-projects-storage>=0.1.0a1,<0.2",
 ]
 classifiers = [
   "Development Status :: 3 - Alpha",

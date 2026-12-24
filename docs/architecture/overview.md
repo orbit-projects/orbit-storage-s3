@@ -6,7 +6,7 @@
 only when an application uses S3 or an S3-compatible service:
 
 ```bash
-python -m pip install orbit-storage orbit-storage-s3
+python -m pip install orbit-projects-storage orbit-storage-s3
 # Add the Core lifecycle plugin only when using it:
 python -m pip install 'orbit-storage-s3[core]'
 ```
@@ -63,7 +63,7 @@ The following dependency declarations come from the checked-in manifests. Option
 
 ### `pyproject.toml`
 - `aiobotocore>=3.8,<4`
-- `orbit-storage>=0.1.0a1,<0.2`
+- `orbit-projects-storage>=0.1.0a1,<0.2`
 - Optional `core` extra: `orbit-core>=0.1.0a1,<0.2` for `S3ObjectStorePlugin`.
 - Development dependencies: Core for lifecycle tests, plus pytest, pytest-asyncio, Ruff, and mypy.
 
