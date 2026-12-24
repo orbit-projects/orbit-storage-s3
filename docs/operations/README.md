@@ -55,8 +55,9 @@ does not account for memory already held by a caller's source chunk or by the SD
 maximum streamed object size is `part_size_bytes * max_parts`; the defaults do not claim S3's full
 maximum object size. Downloads hold one of `max_concurrent_downloads` slots (16 by default, at most
 256) for the full response lifetime. `read_chunk_size * max_concurrent_downloads` is capped at 64
-MiB for Orbit-requested response chunks. Close each `StoredObject` before store shutdown and include
-provider and HTTP buffers in the deployment's memory budget.
+MiB for Orbit-requested response chunks. Store shutdown waits for open download streams, so close
+each `StoredObject` before shutdown. Include provider and HTTP buffers in the deployment's memory
+budget.
 
 The AWS client explicitly selects standard retries with jittered exponential backoff.
 `total_max_attempts` defaults to 3, counting the initial attempt, and is bounded from 1 through 10.
@@ -71,10 +72,11 @@ SDK exception text are not included in normalized storage errors. The Core plugi
 `OBJECT_STORE_DEPENDENCY_KEY` and closes the client at application shutdown. No live AWS or
 S3-compatible endpoint test is claimed; tests use fake client objects.
 
-`aclose()` makes the store unavailable before it starts cleanup. If the SDK context raises or the
-call is cancelled, the context remains owned by the store and a later `aclose()` retries cleanup;
-once cleanup succeeds, additional calls are harmless. The host should log/report a failed shutdown
-and decide whether its termination deadline allows another cleanup attempt.
+`aclose()` rejects new operations and drains admitted requests and open download streams before it
+starts SDK cleanup. If the SDK context raises or the call is cancelled, the context remains owned by
+the store and a later `aclose()` retries cleanup; once cleanup succeeds, additional calls are
+harmless. The host should allow enough time for active work to finish within its shutdown deadline
+and report cleanup failures.
 
 The adapter follows the official [aiobotocore client and StreamingBody patterns](https://github.com/aio-libs/aiobotocore)
 and AWS [ListObjectsV2 continuation-token contract](https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html).

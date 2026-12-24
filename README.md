@@ -67,9 +67,11 @@ The plugin contributes a read-only **Check S3 bucket access** action to Orbit CL
 one object without displaying object names, so the configured identity needs `s3:ListBucket` on the
 bucket. The action does not upload, delete, or download object contents.
 
-If client shutdown fails, the store rejects new operations and retains the SDK context so a caller
-can retry `aclose()`. A successful close is idempotent. Applications should surface shutdown errors
-and include cleanup retries in their host shutdown policy where appropriate.
+`aclose()` rejects new operations, waits for admitted requests and open download streams to finish,
+then closes the SDK client. Close each returned `StoredObject` before shutdown so draining can
+complete. If client cleanup fails or is cancelled, the store retains the SDK context so a caller can
+retry `aclose()`. A successful close is idempotent; applications should include draining and cleanup
+in their host shutdown deadline.
 
 The adapter follows the official [aiobotocore client and StreamingBody patterns](https://github.com/aio-libs/aiobotocore)
 and AWS [ListObjectsV2 continuation-token contract](https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html).

@@ -4,6 +4,7 @@ Notable changes to `orbit-storage-s3` are recorded here.
 
 ## Unreleased
 
+- Drain admitted requests and open download streams before closing the S3 client.
 - Depend on the collision-free `orbit-projects-storage` distribution; Python imports remain
   `orbit_storage`.
 - Install the built wheel and source distribution into isolated targets and import the installed
