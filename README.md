@@ -6,9 +6,10 @@ only when an application uses S3 or an S3-compatible service:
 integration from `orbit_storage_s3.plugin`.
 
 ```bash
-python -m pip install orbit-storage orbit-storage-s3
-# Add the Core lifecycle plugin only when using it:
-python -m pip install 'orbit-storage-s3[core]'
+# Run from the Orbit workspace root after checking out these sibling repositories.
+python -m pip install -e ./orbit-storage -e ./orbit-storage-s3
+# For the Core lifecycle plugin, install Core and the optional extra too:
+python -m pip install -e ./orbit-core -e ./orbit-storage -e './orbit-storage-s3[core]'
 ```
 
 Configure credentials through aiobotocore's standard AWS credential chain (environment, shared
