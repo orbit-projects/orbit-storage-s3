@@ -16,7 +16,7 @@ Use the package README's constructor and deployment examples. Store credentials 
 only when an application uses S3 or an S3-compatible service:
 
 ```bash
-python -m pip install orbit-storage orbit-storage-s3
+python -m pip install orbit-projects-storage orbit-storage-s3
 # Add the Core lifecycle plugin only when using it:
 python -m pip install 'orbit-storage-s3[core]'
 ```
