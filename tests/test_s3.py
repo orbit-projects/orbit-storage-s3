@@ -321,6 +321,59 @@ async def test_download_slots_bound_open_response_lifetimes() -> None:
 
 
 @pytest.mark.asyncio
+async def test_shutdown_waits_for_inflight_request_and_rejects_new_work() -> None:
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    class WaitingClient(FakeClient):
+        async def put_object(self, **kwargs: Any) -> dict[str, Any]:
+            entered.set()
+            await release.wait()
+            return await super().put_object(**kwargs)
+
+    client = WaitingClient()
+    store = make_store(client)
+    put = asyncio.create_task(store.put("in-flight", b"payload"))
+    await entered.wait()
+    close = asyncio.create_task(store.aclose())
+    for _ in range(10):
+        if store._closing:
+            break
+        await asyncio.sleep(0)
+    assert store._closing
+
+    assert not close.done()
+    with pytest.raises(StorageOperationError, match="closed"):
+        await store.list_page()
+
+    release.set()
+    await put
+    await close
+    assert client.closed
+
+
+@pytest.mark.asyncio
+async def test_shutdown_waits_for_open_download_stream() -> None:
+    client = FakeClient()
+    store = make_store(client)
+    await store.put("download", b"payload")
+    stored = await store.get("download")
+    assert stored is not None
+
+    close = asyncio.create_task(store.aclose())
+    for _ in range(10):
+        if store._closing:
+            break
+        await asyncio.sleep(0)
+    assert store._closing
+    assert not close.done()
+
+    await stored.aclose()
+    await close
+    assert client.closed
+
+
+@pytest.mark.asyncio
 async def test_missing_download_releases_download_slot() -> None:
     client = FakeClient()
     store = make_store(client, max_concurrent_downloads=1)

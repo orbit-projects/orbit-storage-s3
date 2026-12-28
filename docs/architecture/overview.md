@@ -44,8 +44,10 @@ bounded by `part_size_bytes * max_parts`; increase the part size deliberately wh
 are required, considering the corresponding per-upload memory use. This does not claim S3's full
 maximum object size for the default configuration. Downloads hold one of `max_concurrent_downloads`
 slots (16 by default, at most 256) for the full response lifetime. The product of `read_chunk_size`
-and that concurrency limit is capped at 64 MiB for Orbit-requested response chunks. Close each
-`StoredObject` before store shutdown and include provider and HTTP buffers in the memory budget.
+and that concurrency limit is capped at 64 MiB for Orbit-requested response chunks. Store shutdown
+rejects new operations and waits for admitted requests and open download streams to finish before
+closing the SDK client. Close each `StoredObject` before shutdown and include provider and HTTP
+buffers in the memory budget.
 
 `delete` checks object existence before issuing `DeleteObject` to implement the capability's
 boolean result; concurrent deletion can race that check. S3 versioning, retention, encryption,

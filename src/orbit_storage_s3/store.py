@@ -16,7 +16,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterable, Callable, Mapping
+from collections.abc import AsyncIterable, Awaitable, Callable, Mapping
 from contextlib import suppress
 from typing import Any, Protocol, cast
 
@@ -96,7 +96,9 @@ class _Session(Protocol):
 class _S3BodyReader:
     """Adapt aiobotocore's closeable StreamingBody to Orbit's async byte reader."""
 
-    def __init__(self, body: _Body, chunk_size: int, release_slot: Callable[[], None]) -> None:
+    def __init__(
+        self, body: _Body, chunk_size: int, release_slot: Callable[[], Awaitable[None]]
+    ) -> None:
         """Take ownership of the response stream returned by GetObject."""
         self._body = body
         self._chunk_size = chunk_size
@@ -141,7 +143,7 @@ class _S3BodyReader:
             except Exception:
                 raise StorageOperationError("S3 response stream close failed.") from None
             finally:
-                self._release_slot()
+                await self._release_slot()
 
 
 class S3ObjectStore(ObjectStore):
@@ -158,7 +160,23 @@ class S3ObjectStore(ObjectStore):
         self._client_lock = asyncio.Lock()
         self._stream_upload_slots = asyncio.Semaphore(config.max_concurrent_stream_uploads)
         self._download_slots = asyncio.Semaphore(config.max_concurrent_downloads)
+        self._operation_condition = asyncio.Condition()
+        self._active_operations = 0
+        self._closing = False
         self._closed = False
+
+    async def _begin_operation(self) -> None:
+        """Admit one request or response stream before shutdown starts."""
+        async with self._operation_condition:
+            if self._closing or self._closed:
+                raise StorageOperationError("S3 object store is closed.")
+            self._active_operations += 1
+
+    async def _end_operation(self) -> None:
+        """Release one admitted request or response stream and wake shutdown waiters."""
+        async with self._operation_condition:
+            self._active_operations -= 1
+            self._operation_condition.notify_all()
 
     async def _get_client(self) -> _S3Client:
         """Create and retain one async S3 client until explicit close or plugin shutdown."""
@@ -247,16 +265,20 @@ class S3ObjectStore(ObjectStore):
         validated = self._info(
             object_key, size=0, content_type=content_type, metadata=metadata or {}
         )
-        if isinstance(body, bytes):
-            return await self._put_bytes(
-                object_key, body, validated.content_type, validated.metadata
-            )
-        if not hasattr(body, "__aiter__"):
+        if not isinstance(body, bytes) and not hasattr(body, "__aiter__"):
             raise StorageConfigurationError("S3 upload body must be bytes or an async byte stream.")
-        async with self._stream_upload_slots:
-            return await self._put_stream(
-                object_key, body, validated.content_type, validated.metadata
-            )
+        await self._begin_operation()
+        try:
+            if isinstance(body, bytes):
+                return await self._put_bytes(
+                    object_key, body, validated.content_type, validated.metadata
+                )
+            async with self._stream_upload_slots:
+                return await self._put_stream(
+                    object_key, body, validated.content_type, validated.metadata
+                )
+        finally:
+            await self._end_operation()
 
     async def _put_bytes(
         self,
@@ -408,9 +430,13 @@ class S3ObjectStore(ObjectStore):
     async def get(self, key: str) -> StoredObject | None:
         """Return metadata and a closeable, incrementally-read S3 response body."""
         object_key = self._key(key)
-        await self._download_slots.acquire()
+        await self._begin_operation()
+        slot_acquired = False
         slot_transferred = False
+        operation_transferred = False
         try:
+            await self._download_slots.acquire()
+            slot_acquired = True
             client = await self._get_client()
             try:
                 response = await client.get_object(Bucket=self.config.bucket, Key=object_key)
@@ -439,35 +465,45 @@ class S3ObjectStore(ObjectStore):
                 with suppress(Exception):
                     await body.__aexit__(None, None, None)
                 raise StorageOperationError("S3 returned an invalid object response.") from None
-            reader = _S3BodyReader(
-                stream, self.config.read_chunk_size, self._download_slots.release
-            )
+
+            async def release_download() -> None:
+                self._download_slots.release()
+                await self._end_operation()
+
+            reader = _S3BodyReader(stream, self.config.read_chunk_size, release_download)
             stored = StoredObject(info=info, body=reader)
             slot_transferred = True
+            operation_transferred = True
             return stored
         finally:
-            if not slot_transferred:
+            if slot_acquired and not slot_transferred:
                 self._download_slots.release()
+            if not operation_transferred:
+                await self._end_operation()
 
     async def delete(self, key: str) -> bool:
         """Delete an object and report whether a preceding existence check found it."""
         object_key = self._key(key)
-        client = await self._get_client()
+        await self._begin_operation()
         try:
-            await client.head_object(Bucket=self.config.bucket, Key=object_key)
-        except asyncio.CancelledError:
-            raise
-        except Exception as error:
-            if self._not_found(error):
-                return False
-            raise StorageOperationError("S3 head_object operation failed.") from None
-        try:
-            await client.delete_object(Bucket=self.config.bucket, Key=object_key)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            raise StorageOperationError("S3 delete_object operation failed.") from None
-        return True
+            client = await self._get_client()
+            try:
+                await client.head_object(Bucket=self.config.bucket, Key=object_key)
+            except asyncio.CancelledError:
+                raise
+            except Exception as error:
+                if self._not_found(error):
+                    return False
+                raise StorageOperationError("S3 head_object operation failed.") from None
+            try:
+                await client.delete_object(Bucket=self.config.bucket, Key=object_key)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                raise StorageOperationError("S3 delete_object operation failed.") from None
+            return True
+        finally:
+            await self._end_operation()
 
     async def list_page(
         self,
@@ -483,37 +519,48 @@ class S3ObjectStore(ObjectStore):
             )
         except Exception:
             raise StorageConfigurationError("S3 list request is invalid.") from None
-        client = await self._get_client()
-        arguments: dict[str, Any] = {
-            "Bucket": self.config.bucket,
-            "Prefix": request.prefix,
-            "MaxKeys": request.limit,
-        }
-        if request.continuation_token is not None:
-            arguments["ContinuationToken"] = request.continuation_token
+        await self._begin_operation()
         try:
-            response = await client.list_objects_v2(**arguments)
-            contents = response.get("Contents", [])
-            items = tuple(
-                self._info(
-                    str(item["Key"]),
-                    size=item.get("Size"),
-                    etag=item.get("ETag"),
-                    modified_at=item.get("LastModified"),
+            client = await self._get_client()
+            arguments: dict[str, Any] = {
+                "Bucket": self.config.bucket,
+                "Prefix": request.prefix,
+                "MaxKeys": request.limit,
+            }
+            if request.continuation_token is not None:
+                arguments["ContinuationToken"] = request.continuation_token
+            try:
+                response = await client.list_objects_v2(**arguments)
+                contents = response.get("Contents", [])
+                items = tuple(
+                    self._info(
+                        str(item["Key"]),
+                        size=item.get("Size"),
+                        etag=item.get("ETag"),
+                        modified_at=item.get("LastModified"),
+                    )
+                    for item in contents
                 )
-                for item in contents
-            )
-            token = response.get("NextContinuationToken") if response.get("IsTruncated") else None
-            if response.get("IsTruncated") and not token:
-                raise ValueError("Truncated S3 page is missing its continuation token.")
-            return ObjectPage(items=items, continuation_token=token)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            raise StorageOperationError("S3 list_objects_v2 operation failed.") from None
+                token = (
+                    response.get("NextContinuationToken") if response.get("IsTruncated") else None
+                )
+                if response.get("IsTruncated") and not token:
+                    raise ValueError("Truncated S3 page is missing its continuation token.")
+                return ObjectPage(items=items, continuation_token=token)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                raise StorageOperationError("S3 list_objects_v2 operation failed.") from None
+        finally:
+            await self._end_operation()
 
     async def aclose(self) -> None:
-        """Close the SDK client and retain its context when cleanup fails for a later retry."""
+        """Drain admitted operations, close the client, and retain failed cleanup for retry."""
+        async with self._operation_condition:
+            if self._closed and self._client_context is None:
+                return
+            self._closing = True
+            await self._operation_condition.wait_for(lambda: self._active_operations == 0)
         async with self._client_lock:
             context = self._client_context
             if self._closed and context is None:
