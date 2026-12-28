@@ -4,6 +4,7 @@ Notable changes to `orbit-storage-s3` are recorded here.
 
 ## Unreleased
 
+- Remove stale local test, lint, type-check, and build results from the development guide.
 - Finish S3 response-body cleanup before propagating cancellation so shutdown cannot close the
   client while a cancelled stream close is still releasing its connection.
 - Drain admitted requests and open download streams before closing the S3 client.
