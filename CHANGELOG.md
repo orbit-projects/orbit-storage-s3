@@ -4,6 +4,8 @@ Notable changes to `orbit-storage-s3` are recorded here.
 
 ## Unreleased
 
+- Finish S3 response-body cleanup before propagating cancellation so shutdown cannot close the
+  client while a cancelled stream close is still releasing its connection.
 - Drain admitted requests and open download streams before closing the S3 client.
 - Depend on the `orbit-framework-storage` distribution; Python imports remain
   `orbit_storage`.

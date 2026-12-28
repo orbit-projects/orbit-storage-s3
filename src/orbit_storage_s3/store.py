@@ -104,6 +104,7 @@ class _S3BodyReader:
         self._chunk_size = chunk_size
         self._release_slot = release_slot
         self._closed = False
+        self._close_task: asyncio.Task[None] | None = None
 
     def __aiter__(self) -> _S3BodyReader:
         """Return this closeable asynchronous body reader."""
@@ -133,17 +134,40 @@ class _S3BodyReader:
         return chunk
 
     async def aclose(self) -> None:
-        """Close the StreamingBody context once, releasing its HTTP connection."""
-        if not self._closed:
+        """Close the stream once and finish cleanup before propagating caller cancellation."""
+        if self._closed:
+            return
+        if self._close_task is None:
+            self._close_task = asyncio.create_task(self._close_and_release())
+        close_task = self._close_task
+        try:
+            await asyncio.shield(close_task)
+        except asyncio.CancelledError:
+            # Closing the provider body releases its HTTP connection. Keep this store operation
+            # admitted until that cleanup finishes so store shutdown cannot close the client
+            # underneath a cancelled StreamingBody context exit.
+            while not close_task.done():
+                try:
+                    await asyncio.shield(close_task)
+                except asyncio.CancelledError:
+                    continue
+                except Exception:
+                    break
+            with suppress(BaseException):
+                close_task.result()
+            raise
+
+    async def _close_and_release(self) -> None:
+        """Finish provider cleanup and release the download slot and store operation once."""
+        try:
+            await self._body.__aexit__(None, None, None)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            raise StorageOperationError("S3 response stream close failed.") from None
+        finally:
             self._closed = True
-            try:
-                await self._body.__aexit__(None, None, None)
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                raise StorageOperationError("S3 response stream close failed.") from None
-            finally:
-                await self._release_slot()
+            await self._release_slot()
 
 
 class S3ObjectStore(ObjectStore):
