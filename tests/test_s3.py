@@ -448,7 +448,11 @@ async def test_cancelled_stream_close_finishes_before_store_shutdown() -> None:
     await close_started.wait()
     stream_close.cancel()
     shutdown = asyncio.create_task(store.aclose())
-    await asyncio.sleep(0)
+    for _ in range(10):
+        if store._closing:
+            break
+        await asyncio.sleep(0)
+    assert store._closing
     assert not stream_close.done()
     assert not shutdown.done()
 
