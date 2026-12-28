@@ -421,6 +421,47 @@ async def test_cancelled_body_read_closes_stream_and_releases_download_slot() ->
 
 
 @pytest.mark.asyncio
+async def test_cancelled_stream_close_finishes_before_store_shutdown() -> None:
+    close_started = asyncio.Event()
+    release_close = asyncio.Event()
+
+    class WaitingCloseBody(FakeBody):
+        async def __aexit__(self, *args: object) -> None:
+            close_started.set()
+            await release_close.wait()
+            await super().__aexit__(*args)
+
+    class WaitingCloseClient(FakeClient):
+        async def get_object(self, **kwargs: Any) -> dict[str, Any]:
+            response = await super().get_object(**kwargs)
+            body = WaitingCloseBody(response["Body"].value)
+            self.last_body = body
+            return {**response, "Body": body}
+
+    client = WaitingCloseClient()
+    store = make_store(client)
+    await store.put("waiting-close", b"data")
+    stored = await store.get("waiting-close")
+    assert stored is not None
+
+    stream_close = asyncio.create_task(stored.aclose())
+    await close_started.wait()
+    stream_close.cancel()
+    shutdown = asyncio.create_task(store.aclose())
+    await asyncio.sleep(0)
+    assert not stream_close.done()
+    assert not shutdown.done()
+
+    release_close.set()
+    with pytest.raises(asyncio.CancelledError):
+        await stream_close
+    await shutdown
+
+    assert client.last_body is not None and client.last_body.closed
+    assert client.closed
+
+
+@pytest.mark.asyncio
 async def test_async_upload_uses_bounded_multipart_and_completes() -> None:
     client = FakeClient()
     store = make_store(client)
