@@ -250,6 +250,10 @@ def make_store(client: FakeClient, **config: Any) -> S3ObjectStore:
 def test_s3_config_rejects_insecure_endpoint_and_unbounded_transfer() -> None:
     with pytest.raises(StorageConfigurationError, match="secure HTTP"):
         S3Config(bucket="b", endpoint_url="http://store.local")
+    with pytest.raises(StorageConfigurationError, match="secure HTTP"):
+        S3Config(bucket="b", endpoint_url="https://store.local:65536")
+    with pytest.raises(StorageConfigurationError, match="secure HTTP"):
+        S3Config(bucket="b", endpoint_url=" https://store.local")
     with pytest.raises(StorageConfigurationError, match="part_size_bytes"):
         S3Config(bucket="b", part_size_bytes=1024)
     with pytest.raises(StorageConfigurationError, match="total_max_attempts"):
