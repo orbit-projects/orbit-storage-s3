@@ -4,6 +4,8 @@ Notable changes to `orbit-storage-s3` are recorded here.
 
 ## Unreleased
 
+- Add opt-in live S3 coverage for object upload, download, listing, and cleanup under a configured
+  test prefix.
 - Remove stale local test, lint, type-check, and build results from the development guide.
 - Finish S3 response-body cleanup before propagating cancellation so shutdown cannot close the
   client while a cancelled stream close is still releasing its connection.

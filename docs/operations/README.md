@@ -69,8 +69,9 @@ selected S3-compatible provider's status and error-code behavior separately. See
 boolean result; concurrent deletion can race that check. S3 versioning, retention, encryption,
 conditional writes, bucket policy, and IAM remain operator/provider concerns. Credentials and raw
 SDK exception text are not included in normalized storage errors. The Core plugin registers under
-`OBJECT_STORE_DEPENDENCY_KEY` and closes the client at application shutdown. No live AWS or
-S3-compatible endpoint test is claimed; tests use fake client objects.
+`OBJECT_STORE_DEPENDENCY_KEY` and closes the client at application shutdown. Unit tests use fake
+client objects for deterministic cases. The opt-in live integration test and its prerequisites are
+described in the [development guide](../development/README.md#opt-in-live-s3-integration).
 
 `aclose()` rejects new operations and drains admitted requests and open download streams before it
 starts SDK cleanup. If the SDK context raises or the call is cancelled, the context remains owned by
