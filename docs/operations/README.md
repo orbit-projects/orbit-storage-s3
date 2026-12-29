@@ -12,14 +12,8 @@ Use the package README's constructor and deployment examples. Store credentials 
 
 ## Lifecycle, failure behavior, and limits
 
-`orbit-storage-s3` implements the `orbit-storage` `ObjectStore` capability using aiobotocore. Install it
-only when an application uses S3 or an S3-compatible service:
-
-```bash
-python -m pip install orbit-framework-storage orbit-storage-s3
-# Add the Core lifecycle plugin only when using it:
-python -m pip install 'orbit-storage-s3[core]'
-```
+`orbit-storage-s3` implements the `orbit-storage` `ObjectStore` capability using aiobotocore. The
+optional `[core]` extra adds the lifecycle plugin; direct use does not require Core.
 
 Configure credentials through aiobotocore's standard AWS credential chain (environment, shared
 configuration, workload identity/role credentials, or another supported provider). Orbit does not

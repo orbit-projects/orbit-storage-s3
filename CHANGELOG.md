@@ -4,6 +4,7 @@ Notable changes to `orbit-storage-s3` are recorded here.
 
 ## Unreleased
 
+- Remove checkout-specific installation commands from public documentation.
 - Reject S3 endpoint URLs with invalid ports or surrounding whitespace during configuration.
 - Add opt-in live S3 coverage for object upload, download, listing, and cleanup under a configured
   test prefix.

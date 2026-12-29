@@ -2,14 +2,9 @@
 
 ## Responsibility
 
-`orbit-storage-s3` implements the `orbit-storage` `ObjectStore` capability using aiobotocore. Install it
-only when an application uses S3 or an S3-compatible service:
-
-```bash
-python -m pip install orbit-framework-storage orbit-storage-s3
-# Add the Core lifecycle plugin only when using it:
-python -m pip install 'orbit-storage-s3[core]'
-```
+`orbit-storage-s3` implements the `orbit-storage` `ObjectStore` capability using aiobotocore. The
+optional `[core]` extra adds the lifecycle plugin; direct use needs only the storage contract and
+provider dependencies.
 
 Configure credentials through aiobotocore's standard AWS credential chain (environment, shared
 configuration, workload identity/role credentials, or another supported provider). Orbit does not
@@ -74,7 +69,7 @@ Declared dependencies do not mean that optional providers or services are bundle
 
 ## Implementation layout
 
-Representative implementation files in this checkout:
+Implementation modules:
 
 - `src/orbit_storage_s3/__init__.py`
 - `src/orbit_storage_s3/config.py`
