@@ -144,13 +144,16 @@ class S3Config:
             if not isinstance(endpoint, str) or not endpoint.strip():
                 raise ValueError
             parsed = urlsplit(endpoint)
+            port = parsed.port
             valid = (
-                parsed.scheme in {"https", "http"}
+                endpoint == endpoint.strip()
+                and parsed.scheme in {"https", "http"}
                 and bool(parsed.hostname)
                 and parsed.username is None
                 and parsed.password is None
                 and not parsed.query
                 and not parsed.fragment
+                and (port is None or 1 <= port <= 65535)
                 and (parsed.scheme == "https" or self.allow_insecure_http)
             )
         except ValueError:
