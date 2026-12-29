@@ -53,8 +53,9 @@ buffers in the memory budget.
 boolean result; concurrent deletion can race that check. S3 versioning, retention, encryption,
 conditional writes, bucket policy, and IAM remain operator/provider concerns. Credentials and raw
 SDK exception text are not included in normalized storage errors. The Core plugin registers under
-`OBJECT_STORE_DEPENDENCY_KEY` and closes the client at application shutdown. No live AWS or
-S3-compatible endpoint test is claimed; tests use fake client objects.
+`OBJECT_STORE_DEPENDENCY_KEY` and closes the client at application shutdown. Unit tests use fake
+clients for deterministic request and lifecycle cases; an opt-in real-endpoint integration test is
+available for a configured non-production bucket.
 
 The adapter follows the official [aiobotocore client and StreamingBody patterns](https://github.com/aio-libs/aiobotocore)
 and AWS [ListObjectsV2 continuation-token contract](https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html).

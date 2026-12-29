@@ -26,6 +26,24 @@ Tests use injected clients for deterministic request and lifecycle cases. They d
 IAM, a specific S3-compatible service, network performance, or deployed behavior. Check the hosted
 workflow for current results across supported interpreters.
 
+## Opt-in live S3 integration
+
+The live integration test uses aiobotocore's standard AWS credential chain and writes one uniquely
+named object under the selected prefix. Run it only with a dedicated non-production bucket or
+S3-compatible test service. The identity needs `s3:PutObject`, `s3:GetObject`, and `s3:DeleteObject`
+for objects under that prefix, plus `s3:ListBucket` for the bucket with access restricted to the
+test prefix where supported. The test does not create a bucket or change its policy.
+
+```bash
+export ORBIT_S3_TEST_BUCKET=your-dedicated-test-bucket
+export ORBIT_S3_TEST_PREFIX=orbit-integration-tests
+pytest -q tests/integration/test_s3_live.py
+```
+
+Optional settings are `ORBIT_S3_TEST_REGION`, `ORBIT_S3_TEST_ENDPOINT`, and
+`ORBIT_S3_TEST_ALLOW_INSECURE_HTTP=1`. Plain HTTP is intended only for isolated local services.
+The test removes its object after a successful upload and closes the SDK client in all cases.
+
 Lifecycle regression coverage includes client contexts whose first close fails or is cancelled and
 whose later close succeeds. These checks verify adapter ownership and retry behavior with fake SDK
 contexts; they do not establish how a specific provider behaves during network or process failure.

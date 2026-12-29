@@ -60,8 +60,9 @@ precedence over environment and shared AWS configuration. See the
 boolean result; concurrent deletion can race that check. S3 versioning, retention, encryption,
 conditional writes, bucket policy, and IAM remain operator/provider concerns. Credentials and raw
 SDK exception text are not included in normalized storage errors. The Core plugin registers under
-`OBJECT_STORE_DEPENDENCY_KEY` and closes the client at application shutdown. No live AWS or
-S3-compatible endpoint test is claimed; tests use fake client objects.
+`OBJECT_STORE_DEPENDENCY_KEY` and closes the client at application shutdown. Unit tests use fake
+client objects for deterministic behavior. An opt-in integration test uses aiobotocore with a real
+S3 or S3-compatible endpoint; see the [development guide](docs/development/README.md#opt-in-live-s3-integration).
 
 The plugin contributes a read-only **Check S3 bucket access** action to Orbit CLI. It lists at most
 one object without displaying object names, so the configured identity needs `s3:ListBucket` on the
