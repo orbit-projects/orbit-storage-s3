@@ -5,15 +5,8 @@ only when an application uses S3 or an S3-compatible service:
 `S3ObjectStore` works directly with `orbit-storage`; `S3ObjectStorePlugin` is an optional Core
 integration from `orbit_storage_s3.plugin`.
 
-The contract distribution is `orbit-framework-storage`, built from the `orbit-storage` repository.
-Its Python imports remain under `orbit_storage`.
-
-```bash
-# Run from the Orbit workspace root after checking out these sibling repositories.
-python -m pip install -e ./orbit-storage -e ./orbit-storage-s3
-# For the Core lifecycle plugin, install Core and the optional extra too:
-python -m pip install -e ./orbit-core -e ./orbit-storage -e './orbit-storage-s3[core]'
-```
+The contract's Python imports remain under `orbit_storage`. The optional `[core]` extra adds the
+Core lifecycle plugin; direct object-store use does not require it.
 
 Configure credentials through aiobotocore's standard AWS credential chain (environment, shared
 configuration, workload identity/role credentials, or another supported provider). Orbit does not
