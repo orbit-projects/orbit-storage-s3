@@ -54,32 +54,3 @@ available for a configured non-production bucket.
 
 The adapter follows the official [aiobotocore client and StreamingBody patterns](https://github.com/aio-libs/aiobotocore)
 and AWS [ListObjectsV2 continuation-token contract](https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html).
-
-## Declared dependencies
-
-The following dependency declarations come from the checked-in manifests. Optional groups and development dependencies are called out separately.
-
-### `pyproject.toml`
-- `aiobotocore>=3.8,<4`
-- `orbit-framework-storage>=0.1.0a1,<0.2`
-- Optional `core` extra: `orbit-core>=0.1.0a1,<0.2` for `S3ObjectStorePlugin`.
-- Development dependencies: Core for lifecycle tests, plus pytest, pytest-asyncio, Ruff, and mypy.
-
-Declared dependencies do not mean that optional providers or services are bundled with this package.
-
-## Implementation layout
-
-Implementation modules:
-
-- `src/orbit_storage_s3/__init__.py`
-- `src/orbit_storage_s3/config.py`
-- `src/orbit_storage_s3/plugin.py`
-- `src/orbit_storage_s3/store.py`
-
-## Public contract and scope
-
-The README does not contain a separately headed architecture section. Its responsibility statement above and the public source files define the implemented scope; this guide adds no behavior beyond that description.
-
-## Boundary rules
-
-Keep provider SDKs, credentials, transports, and provider-specific error translation in provider adapters. Keep reusable capability contracts in the matching capability package and lifecycle orchestration in Core. Apply the relevant layer for this repository and preserve the dependency direction shown above.
